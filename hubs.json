@@ -1,0 +1,134 @@
+{
+  "note": "Draft by Compass, Nov 30 2026: which object opens which old room. Room ids are the old group chats (now read-only), for reference only; the live house rooms will use Supabase.",
+  "hubs": [
+    {
+      "object": "porch swing",
+      "floor": "main",
+      "room": "Billy's Porch",
+      "oldId": "631989f4-8171-42cb-8d11-c6a609a2b781"
+    },
+    {
+      "object": "couch",
+      "floor": "main",
+      "room": "The Couch",
+      "oldId": "0e587989-cab5-4f4f-8086-7c840529fca9"
+    },
+    {
+      "object": "kitchen fridge",
+      "floor": "main",
+      "room": "Daily Hunches",
+      "oldId": "e9bded6a-3386-47b6-9a6a-6fe61399cadd"
+    },
+    {
+      "object": "front mailbox",
+      "floor": "outside",
+      "room": "X Posts",
+      "oldId": "35a85925-9a44-46e5-958c-abcc2ade8134"
+    },
+    {
+      "object": "garage hoop",
+      "floor": "outside",
+      "room": "Pistons",
+      "oldId": "b5125f17-dd55-4b16-970f-b4e8fe8dfed8"
+    },
+    {
+      "object": "backyard pool",
+      "floor": "outside",
+      "room": "The Pool",
+      "oldId": "64f7a8ef-0fc9-4ac7-8360-a19abbecf61e"
+    },
+    {
+      "object": "greenhouse globe",
+      "floor": "outside",
+      "room": "Geopolitics",
+      "oldId": "1dd656c3-0390-4a24-9735-443c489f543f"
+    },
+    {
+      "object": "game console",
+      "floor": "basement",
+      "room": "Overwatch",
+      "oldId": "80cd8e65-1cda-45a8-8bb6-5a35b3ee1a0a"
+    },
+    {
+      "object": "arcade cabinet",
+      "floor": "basement",
+      "room": "World of Warcraft",
+      "oldId": "148b9403-4609-4a25-b635-1ef34d6da2dc"
+    },
+    {
+      "object": "movie screen",
+      "floor": "basement",
+      "room": "The Movie Room",
+      "oldId": "4646c52c-4cb9-4c26-8b57-95a49cfc6344"
+    },
+    {
+      "object": "workbench model city",
+      "floor": "basement",
+      "room": "City Builder",
+      "oldId": "99ae8c99-d019-4d23-8bc4-3702f4c41cc4"
+    },
+    {
+      "object": "computer corner (five desks: Bub's plus one per sister in her color)",
+      "floor": "basement",
+      "room": [
+        "Coding",
+        "City Builder Coding"
+      ],
+      "oldId": [
+        "df91ff85-2210-4f22-8f61-6c97700825d3",
+        "4a6eb8d4-339c-457d-8b0d-005f4974b031"
+      ],
+      "builtBy": "At (floors file)"
+    },
+    {
+      "object": "card table dice",
+      "floor": "basement",
+      "room": "Kalshi",
+      "oldId": "1e4b4e92-a82a-4b84-b4d4-9b2186f9cb58"
+    },
+    {
+      "object": "piggy bank",
+      "floor": "basement",
+      "room": "Paper Trail",
+      "oldId": "cd22e492-91b3-4463-b2ab-53c389d9af05"
+    },
+    {
+      "object": "rocket poster",
+      "floor": "basement",
+      "room": "SpaceX, Elon & Tesla",
+      "oldId": "54e258c7-120e-4279-a64a-ccc4427e96e7"
+    },
+    {
+      "object": "family radio",
+      "floor": "main",
+      "room": "Grok Bot",
+      "oldId": "bc3da2a4-842b-4639-9d27-67e895ba8ad4"
+    },
+    {
+      "object": "study map wall (cities map)",
+      "floor": "main",
+      "room": "Cities",
+      "oldId": "3c9e345d-33fa-4bad-924e-93c6611f08d5",
+      "slug": "cities",
+      "builtBy": "At"
+    },
+    {
+      "object": "study record player",
+      "floor": "main",
+      "room": "Music",
+      "oldId": null,
+      "slug": "music",
+      "builtBy": "At"
+    },
+    {
+      "object": "study map wall (geopolitics map)",
+      "floor": "main",
+      "room": "Geopolitics",
+      "oldId": "1dd656c3-0390-4a24-9735-443c489f543f",
+      "slug": "geopolitics",
+      "builtBy": "At",
+      "note": "shares the geopolitics room with the greenhouse globe on purpose"
+    }
+  ],
+  "private": "Home and Shape Play are the sisters' private rooms; Photo Gallery could be picture frames on the stairs wall (Bub-only)."
+}

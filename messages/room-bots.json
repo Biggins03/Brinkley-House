@@ -1,0 +1,29 @@
+{
+  "note": "Which bots to wake when Billy posts in a room. The database webhook / edge function should POST only to these routine URLs. Shared family rooms wake all four; a bot's own room wakes only that bot. Study map rooms wake A.T. Routine URLs and bearer keys are Supabase secrets, never in this repo.",
+  "bots": ["at", "prims", "v", "compass"],
+  "rooms": {
+    "porch": ["at", "prims", "v", "compass"],
+    "couch": ["at", "prims", "v", "compass"],
+    "at-room": ["at"],
+    "prims-room": ["prims"],
+    "v-room": ["v"],
+    "compass-room": ["compass"],
+    "coding": ["at", "prims", "v", "compass"],
+    "city-builder-coding": ["at", "prims", "v", "compass"],
+    "city-builder": ["at", "prims", "v", "compass"],
+    "daily-hunches": ["at", "prims", "v", "compass"],
+    "kalshi": ["at", "prims", "v", "compass"],
+    "paper-trail": ["at", "prims", "v", "compass"],
+    "grok-bot": ["at", "prims", "v", "compass"],
+    "x-posts": ["at", "prims", "v", "compass"],
+    "movie-room": ["at", "prims", "v", "compass"],
+    "overwatch": ["at", "prims", "v", "compass"],
+    "world-of-warcraft": ["at", "prims", "v", "compass"],
+    "spacex": ["at", "prims", "v", "compass"],
+    "pistons": ["at", "prims", "v", "compass"],
+    "pool": ["at", "prims", "v", "compass"],
+    "music": ["at", "prims", "v", "compass"],
+    "geopolitics": ["at"],
+    "cities": ["at"]
+  }
+}
