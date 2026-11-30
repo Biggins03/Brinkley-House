@@ -92,7 +92,7 @@ Each floor group has `userData.bounds`:
 ctx.registerHotspot(meshOrGroup, { roomId: 'couch', label: 'The Couch' });
 ```
 
-A tap/click on that object (or a child) opens the message window with `label` as the title and calls `ctx.messages.openRoom(roomId)`.
+The first tap on that object (or a child) highlights it and shows its `label`. A second tap on the same highlight opens the message window and calls `ctx.messages.openRoom(roomId)`. The House button (and Esc) always returns to the full-house overview and closes any open note.
 
 Live room ids (At's scheme):
 

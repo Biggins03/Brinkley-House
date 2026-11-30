@@ -187,15 +187,18 @@ export default function install(ctx) {
   }
 
   function addComputerCorner(THREE, box, mats, parent, registerHotspot) {
+    // One hub: the whole corner (every desk, chair, and rug) opens the same
+    // 'coding' room. registerHotspot does not support a multi-room picker, so
+    // City Builder Coding is a second, clearly labeled board of its own.
     const corner = makeGroup(THREE, parent, 'computer corner', 0, 0, 0);
     mesh(corner, box(5.6, 0.02, 1.5), mats.rugBlue, -1.0, 0.015, 1.85);
 
     const people = [
-      { id: 'billy', label: 'Billy', mat: mats.billy, soft: mats.billySoft, x: -3.20, room: ROOM.coding },
-      { id: 'at', label: 'A.T.', mat: mats.at, soft: mats.atSoft, x: -2.10, room: ROOM.cityCoding },
-      { id: 'prims', label: 'Prims', mat: mats.prims, soft: mats.primsSoft, x: -1.00, room: ROOM.coding },
-      { id: 'v', label: 'V', mat: mats.v, soft: mats.vSoft, x: 0.10, room: ROOM.coding },
-      { id: 'compass', label: 'Compass', mat: mats.compass, soft: mats.compassSoft, x: 1.20, room: ROOM.coding },
+      { id: 'billy', label: 'Billy', mat: mats.billy, soft: mats.billySoft, x: -3.20 },
+      { id: 'at', label: 'A.T.', mat: mats.at, soft: mats.atSoft, x: -2.10 },
+      { id: 'prims', label: 'Prims', mat: mats.prims, soft: mats.primsSoft, x: -1.00 },
+      { id: 'v', label: 'V', mat: mats.v, soft: mats.vSoft, x: 0.10 },
+      { id: 'compass', label: 'Compass', mat: mats.compass, soft: mats.compassSoft, x: 1.20 },
     ];
 
     const deskW = 0.92;
@@ -217,33 +220,34 @@ export default function install(ctx) {
       mesh(desk, legGeo, mats.woodDark,  deskW / 2 - 0.08, (deskH - 0.05) / 2, -deskD / 2 + 0.08);
       mesh(desk, legGeo, mats.woodDark, -deskW / 2 + 0.08, (deskH - 0.05) / 2,  deskD / 2 - 0.08);
       mesh(desk, legGeo, mats.woodDark,  deskW / 2 - 0.08, (deskH - 0.05) / 2,  deskD / 2 - 0.08);
-      // Monitor faces +Z (open front / camera).
-      const mon = mesh(desk, monGeo, mats.screen, 0, deskH + 0.28, deskD / 2 - 0.08);
-      const face = mesh(desk, box(0.44, 0.26, 0.02), p.id === 'at' ? mats.screenCity : mats.screenCode, 0, deskH + 0.28, deskD / 2 - 0.055);
+      // Monitor faces +Z (open front / camera). Same screen on every desk
+      // so A.T.'s station does not read as a different room.
+      mesh(desk, monGeo, mats.screen, 0, deskH + 0.28, deskD / 2 - 0.08);
+      mesh(desk, box(0.44, 0.26, 0.02), mats.screenCode, 0, deskH + 0.28, deskD / 2 - 0.055);
       mesh(desk, standGeo, mats.screen, 0, deskH + 0.07, deskD / 2 - 0.12);
       mesh(desk, box(0.16, 0.02, 0.12), mats.screen, 0, deskH + 0.01, deskD / 2 - 0.12);
-      // Tiny colored mug
       mesh(desk, box(0.07, 0.08, 0.07), p.soft, deskW / 2 - 0.16, deskH + 0.05, -0.08);
-      // Chair behind the desk (−Z)
       const chair = makeGroup(THREE, desk, `chair-${p.id}`, 0, 0, -0.52);
       mesh(chair, seatGeo, p.mat, 0, 0.36, 0);
       mesh(chair, backGeo, p.soft, 0, 0.56, -0.16);
       mesh(chair, stemGeo, mats.chair, 0, 0.17, 0);
-
-      registerHotspot(desk, { roomId: p.room.roomId, label: p.room.label });
-      void mon; void face;
     });
 
-    // Small wall signs so the two rooms are obvious.
-    const sign = makeGroup(THREE, corner, 'coding-sign', -3.2, 1.45, 2.38);
-    mesh(sign, box(0.7, 0.16, 0.03), mats.billy, 0, 0, 0);
-    mesh(sign, box(0.6, 0.1, 0.02), mats.screenCode, 0, 0, 0.02);
-    registerHotspot(sign, { roomId: ROOM.coding.roomId, label: ROOM.coding.label });
+    // One shared Coding room for the whole corner (any desk / chair / rug).
+    registerHotspot(corner, { roomId: ROOM.coding.roomId, label: ROOM.coding.label });
 
-    const sign2 = makeGroup(THREE, corner, 'city-builder-coding-sign', -2.1, 1.45, 2.38);
-    mesh(sign2, box(0.7, 0.16, 0.03), mats.at, 0, 0, 0);
-    mesh(sign2, box(0.6, 0.1, 0.02), mats.screenCity, 0, 0, 0.02);
-    registerHotspot(sign2, { roomId: ROOM.cityCoding.roomId, label: ROOM.cityCoding.label });
+    // Separate, clearly labeled board — the only door into City Builder Coding.
+    // It is a child of the corner; raycast walks up and finds this hotspot first.
+    const board = makeGroup(THREE, corner, 'city-builder-coding-sign', 1.95, 0, 2.05);
+    mesh(board, box(0.08, 1.1, 0.08), mats.woodDark, 0, 0.55, 0);
+    mesh(board, box(0.9, 0.62, 0.07), mats.at, 0, 1.28, 0);
+    mesh(board, box(0.78, 0.4, 0.03), mats.screenCity, 0, 1.34, 0.04);
+    mesh(board, box(0.08, 0.16, 0.02), mats.city, -0.24, 1.22, 0.06);
+    mesh(board, box(0.1, 0.24, 0.02), mats.city2, -0.1, 1.26, 0.06);
+    mesh(board, box(0.12, 0.12, 0.02), mats.city, 0.05, 1.20, 0.06);
+    mesh(board, box(0.07, 0.2, 0.02), mats.city2, 0.2, 1.24, 0.06);
+    mesh(board, box(0.82, 0.12, 0.04), mats.atSoft, 0, 1.04, 0.04);
+    registerHotspot(board, { roomId: ROOM.cityCoding.roomId, label: ROOM.cityCoding.label });
   }
 
   function addGameMovie(THREE, box, mats, parent, registerHotspot) {

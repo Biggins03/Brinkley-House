@@ -12,10 +12,16 @@
 </head>
 <body>
   <canvas id="c"></canvas>
+  <button id="house-btn" type="button" aria-label="Back to the house">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M12 3.2 3.6 10.2c-.3.25-.1.7.3.7H6v8.3c0 .4.3.8.8.8h3.4v-5.2h3.6v5.2h3.4c.4 0 .8-.4.8-.8V10.9h2.1c.4 0 .6-.45.3-.7L12 3.2z"/>
+    </svg>
+    <span>House</span>
+  </button>
+  <div id="hot-label" hidden></div>
   <div id="ui">
-    <button id="back" type="button" hidden>Back</button>
     <div id="floor-label" hidden></div>
-    <div id="hint">Tap a floor to peek inside</div>
+    <div id="hint">Tap once to select, again to open</div>
   </div>
   <div id="backdrop" hidden></div>
   <section id="sheet" hidden aria-live="polite">

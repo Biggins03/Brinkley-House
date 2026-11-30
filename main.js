@@ -25,7 +25,8 @@ const FLOOR_NAMES = {
 };
 
 const canvas = document.getElementById('c');
-const backBtn = document.getElementById('back');
+const houseBtn = document.getElementById('house-btn');
+const hotLabel = document.getElementById('hot-label');
 const floorLabel = document.getElementById('floor-label');
 const hint = document.getElementById('hint');
 const sheet = document.getElementById('sheet');
@@ -51,7 +52,7 @@ renderer.shadowMap.enabled = false;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12102e);
 
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 
 const floors = makeFloors(scene);
 const shapes = {
@@ -115,6 +116,7 @@ function frame(now) {
   last = now;
   for (const fn of tickFns) fn(dt, now);
   cam.update(dt);
+  updateHighlight(now);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -123,9 +125,12 @@ requestAnimationFrame(frame);
 window.__dollhouse = {
   ready: true,
   zoomTo: (id) => cam.zoomTo(id),
-  zoomOut: () => cam.zoomOut(),
+  zoomOut: () => goHome(),
+  goHome,
   openRoom: (roomId, label) => ui.open(roomId, label || roomId),
   closeSheet: () => ui.close(),
+  highlightHotspot,
+  getHighlight: () => highlighted && highlighted.roomId,
   triangleCount: countTriangles,
   messagesSource: messages._source || 'unknown',
   ctx,
@@ -317,10 +322,10 @@ function createCameraRig() {
   };
   const yawLim = 1.2;
   const pitchLim = { min: 0.08, max: 1.02 };
-  const radiusLim = {
-    outside: { min: 9, max: 22 },
-    floor: { min: 4.4, max: 10 },
-  };
+  // maxDistance always covers the house + garden, even after a room focus,
+  // so pinch/wheel can get back to a full overview and never get stuck.
+  const radiusMax = 26;
+  const radiusMin = { outside: 8, floor: 4.4, focus: 6 };
 
   const state = {
     mode: 'outside',
@@ -351,11 +356,10 @@ function createCameraRig() {
   }
 
   function syncChrome() {
-    const zoomed = state.mode !== 'outside';
-    backBtn.hidden = !zoomed;
-    floorLabel.hidden = !zoomed;
-    floorLabel.textContent = FLOOR_NAMES[state.mode] || '';
-    if (zoomed) hint.classList.add('gone');
+    const name = FLOOR_NAMES[state.mode] || '';
+    floorLabel.hidden = !name;
+    floorLabel.textContent = name;
+    if (state.mode !== 'outside') hint.classList.add('gone');
   }
 
   function zoomTo(id) {
@@ -367,14 +371,29 @@ function createCameraRig() {
     applyGoal('outside', false);
   }
 
+  function radiusBounds() {
+    const min = radiusMin[state.mode] ?? radiusMin.floor;
+    return { min, max: radiusMax };
+  }
+
   function orbitBy(dx, dy) {
     state.yawTo = clamp(state.yawTo - dx, -yawLim, yawLim);
     state.pitchTo = clamp(state.pitchTo + dy, pitchLim.min, pitchLim.max);
   }
 
   function pinchBy(scale) {
-    const lim = state.mode === 'outside' ? radiusLim.outside : radiusLim.floor;
+    const lim = radiusBounds();
     state.radiusTo = clamp(state.radiusTo / scale, lim.min, lim.max);
+  }
+
+  // Nudge toward an object without locking zoom-out limits.
+  function focusOn(worldPoint) {
+    const dest = worldPoint.clone();
+    state.targetTo.copy(state.targetTo).lerp(dest, 0.55);
+    state.mode = state.mode === 'outside' ? 'focus' : state.mode;
+    const lim = radiusBounds();
+    state.radiusTo = clamp(Math.min(state.radiusTo, 11), lim.min, lim.max);
+    syncChrome();
   }
 
   function update(dt) {
@@ -393,7 +412,7 @@ function createCameraRig() {
   }
 
   applyGoal('outside', true);
-  return { state, zoomTo, zoomOut, orbitBy, pinchBy, update };
+  return { state, zoomTo, zoomOut, orbitBy, pinchBy, focusOn, update, views, radiusMax };
 }
 
 function createMessageUi() {
@@ -540,62 +559,207 @@ function normalizeTyping(payload, maybeSecond) {
   };
 }
 
+let highlighted = null;
+const _hlBox = new THREE.Box3();
+const _hlCenter = new THREE.Vector3();
+const _hlNdc = new THREE.Vector3();
+
+function objectCenter(obj) {
+  _hlBox.setFromObject(obj);
+  if (_hlBox.isEmpty()) {
+    obj.getWorldPosition(_hlCenter);
+  } else {
+    _hlBox.getCenter(_hlCenter);
+  }
+  return _hlCenter;
+}
+
+function sameHotspot(a, b) {
+  if (!a || !b) return false;
+  if (a.object && b.object && a.object === b.object) return true;
+  return !!(a.roomId && a.roomId === b.roomId);
+}
+
+function clearHighlight() {
+  if (!highlighted) {
+    if (hotLabel) hotLabel.hidden = true;
+    return;
+  }
+  for (const rec of highlighted.saved) {
+    rec.mesh.material = rec.material;
+    const extra = rec.clones;
+    const list = Array.isArray(extra) ? extra : extra ? [extra] : [];
+    for (const mat of list) {
+      if (mat && mat.dispose) mat.dispose();
+    }
+  }
+  if (highlighted.object && highlighted.baseScale) {
+    highlighted.object.scale.copy(highlighted.baseScale);
+  }
+  highlighted = null;
+  if (hotLabel) {
+    hotLabel.hidden = true;
+    hotLabel.textContent = '';
+  }
+}
+
+function setHighlight(entry) {
+  if (highlighted && sameHotspot(highlighted, entry)) return;
+  clearHighlight();
+  const object = entry.object;
+  const saved = [];
+  object.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const orig = o.material;
+    const list = Array.isArray(orig) ? orig : [orig];
+    const clones = list.map((mat) => {
+      const clone = mat.clone();
+      if (clone.emissive) {
+        clone.emissive.setHex(0xffc078);
+        if ('emissiveIntensity' in clone) {
+          clone.emissiveIntensity = Math.max(clone.emissiveIntensity, 0.55) + 0.2;
+        }
+      }
+      return clone;
+    });
+    saved.push({
+      mesh: o,
+      material: orig,
+      clones: Array.isArray(orig) ? clones : clones[0],
+    });
+    o.material = Array.isArray(orig) ? clones : clones[0];
+  });
+  highlighted = {
+    object,
+    roomId: entry.roomId,
+    label: entry.label || entry.roomId || 'Room',
+    saved,
+    baseScale: object.scale.clone(),
+  };
+  if (hotLabel) {
+    hotLabel.textContent = highlighted.label;
+    hotLabel.hidden = false;
+  }
+  cam.focusOn(objectCenter(object).clone());
+  hint.classList.add('gone');
+}
+
+function updateHighlight(now) {
+  if (!highlighted || !highlighted.object) return;
+  const pulse = 1 + 0.06 * Math.sin((now || performance.now()) * 0.008);
+  highlighted.object.scale.copy(highlighted.baseScale).multiplyScalar(pulse);
+  if (!hotLabel || hotLabel.hidden) return;
+  const pos = objectCenter(highlighted.object).clone();
+  _hlBox.setFromObject(highlighted.object);
+  if (!_hlBox.isEmpty()) pos.y = _hlBox.max.y + 0.12;
+  _hlNdc.copy(pos).project(camera);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const x = (_hlNdc.x * 0.5 + 0.5) * w;
+  const y = (-_hlNdc.y * 0.5 + 0.5) * h;
+  const behind = _hlNdc.z > 1 || _hlNdc.z < -1;
+  hotLabel.style.left = `${Math.round(x)}px`;
+  hotLabel.style.top = `${Math.round(y)}px`;
+  hotLabel.style.visibility = behind ? 'hidden' : 'visible';
+}
+
+function highlightHotspot(roomId) {
+  const found = hotspots.find((h) => h.roomId === roomId);
+  if (!found) return false;
+  setHighlight(found);
+  return true;
+}
+
+function goHome() {
+  if (ui.isOpen()) ui.close();
+  clearHighlight();
+  cam.zoomOut();
+}
+
 function bindInput() {
+  const TAP_PX = 8;
+  const TAP_MS = 300;
   const pointers = new Map();
   let dragging = false;
-  let moved = 0;
+  let tapCanceled = false;
   let lastPinch = 0;
-  const TAP = 8;
 
-  function pos(e) {
-    return { x: e.clientX, y: e.clientY };
+  function pinchDist() {
+    const pts = [...pointers.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
     if (ui.isOpen()) return;
+    e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, pos(e));
-    dragging = false;
-    moved = 0;
-    if (pointers.size === 2) {
+    const rec = {
+      x: e.clientX,
+      y: e.clientY,
+      sx: e.clientX,
+      sy: e.clientY,
+      t: performance.now(),
+    };
+    pointers.set(e.pointerId, rec);
+    if (pointers.size >= 2) {
+      tapCanceled = true;
+      dragging = true;
       lastPinch = pinchDist();
     }
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!pointers.has(e.pointerId)) return;
-    const prev = pointers.get(e.pointerId);
-    const next = pos(e);
-    pointers.set(e.pointerId, next);
-    if (pointers.size === 2) {
+    const rec = pointers.get(e.pointerId);
+    if (!rec) return;
+    const dx = e.clientX - rec.x;
+    const dy = e.clientY - rec.y;
+    rec.x = e.clientX;
+    rec.y = e.clientY;
+    if (pointers.size >= 2) {
+      tapCanceled = true;
+      dragging = true;
       const d = pinchDist();
       if (lastPinch > 0 && d > 0) cam.pinchBy(d / lastPinch);
       lastPinch = d;
-      dragging = true;
       return;
     }
-    const dx = next.x - prev.x;
-    const dy = next.y - prev.y;
-    moved += Math.hypot(dx, dy);
-    if (moved > TAP) {
+    const dist = Math.hypot(rec.x - rec.sx, rec.y - rec.sy);
+    if (dist > TAP_PX) {
       dragging = true;
+      tapCanceled = true;
       cam.orbitBy(dx * 0.005, dy * 0.004);
     }
   });
 
   function endPointer(e) {
-    const wasTap = !dragging && moved <= TAP && pointers.size <= 1;
+    const rec = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = 0;
-    if (wasTap) onTap(e.clientX, e.clientY);
+    if (
+      rec
+      && !tapCanceled
+      && !dragging
+      && pointers.size === 0
+    ) {
+      const dt = performance.now() - rec.t;
+      const dist = Math.hypot(e.clientX - rec.sx, e.clientY - rec.sy);
+      if (dt <= TAP_MS && dist <= TAP_PX) onTap(e.clientX, e.clientY);
+    }
     if (pointers.size === 0) {
       dragging = false;
-      moved = 0;
+      tapCanceled = false;
     }
   }
 
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('click', (e) => {
+    // Swallow any delayed click so it cannot open a hotspot after a drag.
+    e.preventDefault();
+    e.stopPropagation();
+  });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -603,13 +767,16 @@ function bindInput() {
     cam.pinchBy(factor);
   }, { passive: false });
 
-  backBtn.addEventListener('click', () => cam.zoomOut());
+  houseBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    goHome();
+  });
 
-  function pinchDist() {
-    const pts = [...pointers.values()];
-    if (pts.length < 2) return 0;
-    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    goHome();
+  });
 }
 
 function onTap(clientX, clientY) {
@@ -619,9 +786,16 @@ function onTap(clientX, clientY) {
   }
   const hit = raycast(clientX, clientY);
   if (hit && hit.hotspot) {
-    ui.open(hit.hotspot.roomId, hit.hotspot.label);
+    if (highlighted && sameHotspot(highlighted, hit.hotspot)) {
+      ui.open(hit.hotspot.roomId, hit.hotspot.label);
+      return;
+    }
+    setHighlight(hit.hotspot);
     return;
   }
+  const hadHighlight = !!highlighted;
+  clearHighlight();
+  if (hadHighlight) return;
   if (hit && hit.floorId) {
     cam.zoomTo(hit.floorId);
     return;
@@ -644,7 +818,15 @@ function raycast(clientX, clientY) {
     if (hits.length) {
       let obj = hits[0].object;
       while (obj) {
-        if (obj.userData && obj.userData.hotspot) return { hotspot: obj.userData.hotspot };
+        if (obj.userData && obj.userData.hotspot) {
+          return {
+            hotspot: {
+              object: obj,
+              roomId: obj.userData.hotspot.roomId,
+              label: obj.userData.hotspot.label,
+            },
+          };
+        }
         obj = obj.parent;
       }
     }
